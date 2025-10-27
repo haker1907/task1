@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>VSEM.RU - Найди работу быстро</title>
+    
+    <!-- ═══════════════════════════════════════════════════════════════════
+         МАКСИМАЛЬНАЯ БЛОКИРОВКА МАСШТАБИРОВАНИЯ через Meta-теги
+         ═══════════════════════════════════════════════════════════════════ -->
+    
+    <!-- Основной viewport с МАКСИМАЛЬНОЙ защитой -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, shrink-to-fit=no, viewport-fit=cover">
+    
+    <!-- Дополнительная защита для iOS Safari -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="format-detection" content="telephone=no">
+    
+    <!-- Защита для Android Chrome -->
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <!-- Блокировка автоматического масштабирования в IE/Edge -->
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="msapplication-tap-highlight" content="no">
+    <!-- 🎯 КРИТИЧНО: НУЛЕВЫЕ изменения padding/margin при Ctrl+/- -->
+    <script>
+    (function() {
+        'use strict';
+        var dpr = window.devicePixelRatio || 1;
+        var zoomLevel = 1 / dpr;
+        var root = document.documentElement;
+        
+        // КРИТИЧНО: Используем CSS zoom вместо transform scale
+        // zoom НЕ масштабирует padding/margin визуально!
+        root.style.cssText = 
+            'zoom:' + zoomLevel + '!important;' +
+            '-moz-transform:scale(' + zoomLevel + ')!important;' +
+            '-moz-transform-origin:0 0!important;' +
+            'width:100vw!important;' +
+            'height:100vh!important;';
+        
+        console.log('🎯 СТАТИЧЕСКИЙ ДИЗАЙН: zoom(' + zoomLevel.toFixed(4) + ')');
+        console.log('✅ Padding/Margin НЕ масштабируются!');
+    })();
+    </script>
+    
+   
+    <link rel="stylesheet" href="styles.css">
+    
+</head>
+<body>
+    <div class="page-wrapper">
+        <!-- Header -->
+        <header class="header">
+            <div class="container">
+                <div class="header-top">
+                    <div class="header-left">
+                        <span class="location-text">Ваш регион</span>
+                        <select class="region-select">
+                            <option>Нижегородская область</option>
+                        </select>
+                        <button class="change-btn">Изменить регион</button>
+                    </div>
+                    <div class="header-right">
+                        <a href="#" class="header-link">Соискателям</a>
+                        <a href="#" class="header-link">Работодателям</a>
+                        <a href="#" class="settings-link">Настройки</a>
+                        <a href="register.html" class="login-btn">Войти</a>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="hero-section">
+                <div class="container">
+                    <div class="logo-wrapper">
+                        <div class="logo">
+                            <span class="logo-icon" style="font-size: 24px !important; width: 40px !important; height: 40px !important;">B</span>
+                            <span class="logo-text">vsem.ru</span>
+                        </div>
+                    </div>
+                    
+                    <h1 class="main-title">Найти работу быстро найти работу</h1>
+                    
+                    <div class="search-box">
+                        <div class="search-input-wrapper">
+                            <input type="text" class="search-input" placeholder="Введите название резюме">
+                            <button class="search-icon-btn">
+                                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" style="width: 20px !important; height: 20px !important; min-width: 20px !important; min-height: 20px !important; max-width: 20px !important; max-height: 20px !important;">
+                                    <path d="M19 19L14.65 14.65M17 9C17 13.4183 13.4183 17 9 17C4.58172 17 1 13.4183 1 9C1 4.58172 4.58172 1 9 1C13.4183 1 17 4.58172 17 9Z" stroke="#999" stroke-width="2" stroke-linecap="round" style="vector-effect: non-scaling-stroke !important;"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="region-dropdown">
+                            <select class="region-select-main">
+                                <option>Регион</option>
+                                <option>Нижегородская область</option>
+                                <option>Москва</option>
+                                <option>Санкт-Петербург</option>
+                            </select>
+                        </div>
+                        <button class="search-submit-btn">Найти</button>
+                    </div>
+
+                    <div class="action-buttons">
+                        <button class="action-btn add-resume-btn">
+                            <span class="btn-icon" style="font-size: 20px !important;">+</span>
+                            <span class="btn-text">Добавить резюме</span>
+                        </button>
+                        <button class="action-btn add-vacancy-btn">
+                            <span class="btn-icon" style="font-size: 20px !important;">+</span>
+                            <span class="btn-text">Подать объявление</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
+

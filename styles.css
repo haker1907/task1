@@ -1,0 +1,2232 @@
+/* ═══════════════════════════════════════════════════════════════════
+   КРИТИЧНО: НУЛЕВОЕ ДВИЖЕНИЕ при масштабировании браузера
+   GPU-ускорение + Атомарные операции = БЕЗ flickering/movement
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Reset and Base Styles */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box !important;
+    /* GPU-ускорение для всех элементов */
+    -webkit-backface-visibility: hidden !important;
+    backface-visibility: hidden !important;
+    -webkit-perspective: 1000 !important;
+    perspective: 1000 !important;
+    /* Субпиксельное сглаживание для четкости */
+    -webkit-font-smoothing: subpixel-antialiased !important;
+    -moz-osx-font-smoothing: auto !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   КРИТИЧНО: CSS ZOOM вместо TRANSFORM для сохранения padding/margin
+   zoom НЕ масштабирует spacing визуально!
+   ═══════════════════════════════════════════════════════════════════ */
+html {
+    /* Фиксированный размер для статического дизайна */
+    font-size: 16px !important;
+    /* Фиксация viewport */
+    width: 100vw !important;
+    height: 100vh !important;
+    overflow: hidden !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    /* GPU ускорение (НЕ для transform, а для общей производительности) */
+    backface-visibility: hidden !important;
+    -webkit-backface-visibility: hidden !important;
+    /* Субпиксельное сглаживание для четкости */
+    -webkit-font-smoothing: subpixel-antialiased !important;
+    -moz-osx-font-smoothing: auto !important;
+}
+
+body {
+    font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif !important;
+    font-size: 14px !important;
+    line-height: 1.4 !important;
+    color: #333 !important;
+    background: #f5f5f5 !important;
+    min-height: 100vh !important;
+    -webkit-font-smoothing: antialiased !important;
+    -moz-osx-font-smoothing: grayscale !important;
+    /* Transform будет применяться через JavaScript для компенсации zoom */
+    transform-origin: 0 0 !important;
+    -webkit-transform-origin: 0 0 !important;
+    -moz-transform-origin: 0 0 !important;
+    /* Начальные размеры */
+    width: 100vw;
+    height: 100vh;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    /* Предотвращение мигания и визуальных артефактов */
+    transition: none !important;
+    will-change: transform !important;
+    backface-visibility: hidden !important;
+    -webkit-backface-visibility: hidden !important;
+    -moz-backface-visibility: hidden !important;
+    /* GPU ускорение */
+    transform: translateZ(0) !important;
+    -webkit-transform: translateZ(0) !important;
+    /* КРИТИЧНО для предотвращения мигания при F5 */
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
+/* Оптимизация рендеринга - БЕЗ transitions для предотвращения мигания */
+* {
+    transition: none !important;
+    animation: none !important;
+}
+
+/* Предотвращение подрагиваний всех элементов */
+h1, h2, h3, h4, h5, h6, p, a, span, button, input, select, label, div {
+    text-rendering: optimizeLegibility !important;
+    backface-visibility: hidden !important;
+    -webkit-backface-visibility: hidden !important;
+    transform: translateZ(0) !important;
+    -webkit-transform: translateZ(0) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ФИКСАЦИЯ РАЗМЕРОВ И ШРИФТОВ - НИКОГДА НЕ МЕНЯЮТСЯ
+   font-size, font-family, font-weight, padding, margin - все фиксировано!
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Базовые font-family и font-weight */
+html, body {
+    font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif !important;
+    font-weight: 400 !important;
+}
+
+/* Все элементы наследуют font-family */
+*, *::before, *::after {
+    font-family: inherit !important;
+}
+
+/* Базовые размеры шрифтов */
+html {
+    font-size: 16px !important;
+    font-weight: 400 !important;
+}
+
+body {
+    font-size: 14px !important;
+    font-weight: 400 !important;
+}
+
+/* Заголовки с фиксированным font-weight */
+h1 {
+    font-size: 36px !important;
+    font-weight: 700 !important;
+}
+
+h2 {
+    font-size: 24px !important;
+    font-weight: 700 !important;
+}
+
+h3 {
+    font-size: 20px !important;
+    font-weight: 600 !important;
+}
+
+h4 {
+    font-size: 18px !important;
+    font-weight: 600 !important;
+}
+
+h5 {
+    font-size: 16px !important;
+    font-weight: 500 !important;
+}
+
+h6 {
+    font-size: 14px !important;
+    font-weight: 500 !important;
+}
+
+/* Параграфы и текст */
+p, span, div {
+    font-size: inherit !important;
+    font-weight: inherit !important;
+}
+
+/* Ссылки */
+a {
+    font-size: inherit !important;
+    font-weight: inherit !important;
+}
+
+/* Кнопки */
+button {
+    font-size: inherit !important;
+    font-weight: 500 !important;
+    font-family: inherit !important;
+}
+
+/* Формы */
+input, textarea, select {
+    font-size: 14px !important;
+    font-weight: 400 !important;
+    font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif !important;
+}
+
+label {
+    font-size: 13px !important;
+    font-weight: 400 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ФИКСАЦИЯ FONT-WEIGHT ДЛЯ СПЕЦИФИЧЕСКИХ КЛАССОВ
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Кнопки и интерактивные элементы */
+.change-btn {
+    font-weight: 500 !important;
+}
+
+.search-submit-btn {
+    font-weight: 500 !important;
+}
+
+.action-btn {
+    font-weight: 500 !important;
+}
+
+.submit-btn {
+    font-weight: 500 !important;
+}
+
+.cookie-btn {
+    font-weight: 600 !important;
+}
+
+/* Логотип и заголовки */
+.logo-icon {
+    font-weight: 700 !important;
+}
+
+.logo-text {
+    font-weight: 700 !important;
+}
+
+.logo-text-overlay {
+    font-weight: 900 !important;
+}
+
+.main-title {
+    font-weight: 700 !important;
+}
+
+.register-title {
+    font-weight: 700 !important;
+}
+
+/* Текстовые элементы */
+.location-text {
+    font-weight: 400 !important;
+}
+
+.header-link {
+    font-weight: 400 !important;
+}
+
+.settings-link {
+    font-weight: 400 !important;
+}
+
+.login-btn {
+    font-weight: 400 !important;
+}
+
+.btn-text {
+    font-weight: 400 !important;
+}
+
+.btn-icon {
+    font-weight: 700 !important;
+}
+
+.form-label {
+    font-weight: 500 !important;
+}
+
+.terms-text {
+    font-weight: 400 !important;
+}
+
+.sub-text {
+    font-weight: 400 !important;
+}
+
+.cookie-text {
+    font-weight: 400 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ФИКСАЦИЯ ИКОНОК - font-size, width, height никогда не меняются
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Все иконки и псевдоэлементы */
+.logo-icon {
+    font-size: 24px !important;
+    width: 40px !important;
+    height: 40px !important;
+}
+
+.btn-icon {
+    font-size: 20px !important;
+}
+
+.search-icon-btn {
+    font-size: 18px !important;
+}
+
+.settings-link::before {
+    font-size: 16px !important;
+}
+
+.login-btn::before {
+    font-size: 16px !important;
+}
+
+/* SVG иконки - фиксированные размеры */
+svg {
+    max-width: 100% !important;
+    max-height: 100% !important;
+}
+
+/* Иконка поиска (search) */
+.search-icon-btn svg {
+    width: 20px !important;
+    height: 20px !important;
+    min-width: 20px !important;
+    min-height: 20px !important;
+    max-width: 20px !important;
+    max-height: 20px !important;
+}
+
+/* Иконки в кнопках */
+button svg,
+a svg,
+.btn svg {
+    width: 16px !important;
+    height: 16px !important;
+    min-width: 16px !important;
+    min-height: 16px !important;
+    max-width: 16px !important;
+    max-height: 16px !important;
+}
+
+/* Path внутри SVG - толщина линий не меняется */
+svg path {
+    vector-effect: non-scaling-stroke !important;
+}
+
+/* Dropdown стрелки (нативные select) - убираем и делаем кастомные */
+select {
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    appearance: none !important;
+    background-image: url('data:image/svg+xml;utf8,<svg width="12" height="8" viewBox="0 0 12 8" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 1L6 6L11 1" stroke="%23333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>') !important;
+    background-repeat: no-repeat !important;
+    background-position: right 10px center !important;
+    background-size: 12px 8px !important;
+    padding-right: 30px !important;
+}
+
+/* Фиксация размеров dropdown стрелок */
+.region-select,
+.region-select-main {
+    background-size: 12px 8px !important;
+    min-height: 36px !important;
+}
+
+/* Запрет изменения размера background-image */
+select {
+    background-size: 12px 8px !important;
+}
+
+/* Кастомные dropdown стрелки если есть через ::after */
+.region-select-wrapper::after,
+.region-dropdown::after {
+    content: '' !important;
+    position: absolute !important;
+    right: 10px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    width: 12px !important;
+    height: 8px !important;
+    pointer-events: none !important;
+}
+
+/* Все псевдоэлементы ::before и ::after */
+*::before,
+*::after {
+    font-size: inherit !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ФИКСАЦИЯ PADDING И MARGIN - ПРИМЕНЯЕТСЯ КО ВСЕМ ЭЛЕМЕНТАМ
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Каждый элемент сохраняет свои padding/margin */
+* {
+    box-sizing: border-box !important;
+}
+
+/* Фиксация для всех элементов с padding/margin */
+.container {
+    padding: 0 20px !important;
+    max-width: 1200px !important;
+    min-width: 320px !important;  /* Минимальная ширина для мобильных */
+    width: 100% !important;
+    margin: 0 auto !important;
+    box-sizing: border-box !important;
+}
+
+.header {
+    padding: 12px 0 !important;
+}
+
+.header-left {
+    gap: 10px !important;
+}
+
+.header-right {
+    gap: 20px !important;
+}
+
+.change-btn {
+    padding: 6px 14px !important;
+    border-radius: 4px !important;
+    border: none !important;
+}
+
+.hero-section {
+    padding: 80px 0 120px !important;
+}
+
+.logo-wrapper {
+    margin-bottom: 30px !important;
+}
+
+.logo {
+    gap: 8px !important;
+}
+
+.main-title {
+    margin-bottom: 40px !important;
+}
+
+.search-box {
+    padding: 20px !important;
+    gap: 10px !important;
+    margin: 0 auto 30px !important;
+    border-radius: 6px !important;
+    display: flex !important;
+    max-width: 900px !important;
+}
+
+.search-input {
+    padding: 12px 40px 12px 15px !important;
+}
+
+.search-icon-btn {
+    padding: 5px !important;
+}
+
+.region-select {
+    padding: 4px !important;
+}
+
+.region-select-main {
+    padding: 12px 15px !important;
+}
+
+.search-submit-btn {
+    padding: 12px 40px !important;
+    border-radius: 4px !important;
+    border: none !important;
+}
+
+.action-buttons {
+    gap: 20px !important;
+}
+
+.action-btn {
+    padding: 12px 30px !important;
+    gap: 8px !important;
+    border-radius: 6px !important;
+    border: 2px solid #FFD700 !important;
+    display: flex !important;
+}
+
+.register-content {
+    padding: 40px 0 !important;
+}
+
+.register-form-wrapper {
+    padding: 50px 60px !important;
+}
+
+.register-title {
+    margin-bottom: 30px !important;
+}
+
+.register-form {
+    gap: 20px !important;
+}
+
+.form-group {
+    gap: 6px !important;
+}
+
+.form-input {
+    padding: 12px 15px !important;
+}
+
+.submit-btn {
+    padding: 14px 30px !important;
+    margin-top: 10px !important;
+    border-radius: 4px !important;
+    border: none !important;
+}
+
+.form-footer {
+    margin-top: 20px !important;
+    gap: 15px !important;
+}
+
+.cookie-banner {
+    padding: 20px !important;
+}
+
+.cookie-content {
+    gap: 20px !important;
+}
+
+.cookie-btn {
+    padding: 10px 30px !important;
+    border-radius: 4px !important;
+    border: none !important;
+}
+
+/* Page Wrapper */
+.page-wrapper {
+    min-height: 100vh !important;
+    display: flex !important;
+    flex-direction: column !important;
+}
+
+/* Header Styles */
+.header {
+    background: #fff !important;
+    border-bottom: 1px solid #e0e0e0 !important;
+    padding: 12px 0 !important;
+    transform: translateZ(0) !important;
+}
+
+.header-top {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+}
+
+.header-left {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+}
+
+.location-text {
+    font-size: 14px !important;
+    color: #666 !important;
+}
+
+.region-select {
+    background: transparent !important;
+    border: none !important;
+    font-size: 14px !important;
+    color: #333 !important;
+    cursor: pointer !important;
+    padding: 4px !important;
+    outline: none !important;
+}
+
+.change-btn {
+    background: #FFD700 !important;
+    border: none !important;
+    padding: 6px 14px !important;
+    border-radius: 4px !important;
+    font-size: 13px !important;
+    cursor: pointer !important;
+    color: #333 !important;
+    font-weight: 500 !important;
+}
+
+.change-region-link {
+    color: #4A90E2 !important;
+    font-size: 13px !important;
+    text-decoration: underline !important;
+    margin-left: 8px !important;
+}
+
+.header-right {
+    display: flex !important;
+    align-items: center !important;
+    gap: 20px !important;
+}
+
+.header-link {
+    color: #333 !important;
+    text-decoration: none !important;
+    font-size: 14px !important;
+    transition: color 0.2s;
+}
+
+.header-link:hover {
+    color: #FFD700 !important;
+}
+
+.settings-link {
+    color: #666 !important;
+    text-decoration: none !important;
+    font-size: 14px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+}
+
+.settings-link::before {
+    content: "⚙" !important;
+    font-size: 16px !important;
+}
+
+.login-btn {
+    color: #4A90E2 !important;
+    text-decoration: none !important;
+    font-size: 14px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+}
+
+.login-btn::before {
+    content: "👤" !important;
+    font-size: 16px !important;
+}
+
+/* Main Content - Index Page */
+.main-content {
+    flex: 1 !important;
+}
+
+.hero-section {
+    background: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.4)), url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="600"><rect fill="%23999" width="1920" height="600"/></svg>');
+    background-size: cover !important;
+    background-position: center !important;
+    padding: 80px 0 120px !important;
+    min-height: 500px !important;
+}
+
+.logo-wrapper {
+    margin-bottom: 30px !important;
+}
+
+.logo {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+}
+
+.logo-icon {
+    background: #FFD700 !important;
+    color: #000 !important;
+    width: 40px !important;
+    height: 40px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 24px !important;
+    font-weight: 700 !important;
+    border-radius: 4px !important;
+}
+
+.logo-text {
+    color: #FFD700 !important;
+    font-size: 28px !important;
+    font-weight: 700 !important;
+}
+
+.main-title {
+    color: #FFD700 !important;
+    font-size: 36px !important;
+    font-weight: 700 !important;
+    text-align: center !important;
+    margin-bottom: 40px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 1px !important;
+}
+
+/* Search Box */
+.search-box {
+    background: #FFD700 !important;
+    padding: 20px !important;
+    border-radius: 6px !important;
+    display: flex !important;
+    gap: 10px !important;
+    align-items: center !important;
+    max-width: 900px !important;
+    margin: 0 auto 30px !important;
+    transform: translateZ(0) !important;
+}
+
+.search-input-wrapper {
+    flex: 1 !important;
+    position: relative !important;
+    background: #fff !important;
+    border-radius: 4px !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+.search-input {
+    width: 100% !important;
+    padding: 12px 40px 12px 15px !important;
+    border: none !important;
+    outline: none !important;
+    font-size: 14px !important;
+    border-radius: 4px !important;
+    font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif !important;
+}
+
+.search-icon-btn {
+    position: absolute !important;
+    right: 10px !important;
+    background: none !important;
+    border: none !important;
+    cursor: pointer !important;
+    padding: 5px !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+.region-dropdown {
+    min-width: 150px !important;
+}
+
+.region-select-main {
+    width: 100% !important;
+    padding: 12px 15px !important;
+    border: none !important;
+    border-radius: 4px !important;
+    font-size: 14px !important;
+    background: #fff !important;
+    cursor: pointer !important;
+    outline: none !important;
+    font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif !important;
+}
+
+.search-submit-btn {
+    background: #E31E24 !important;
+    color: #fff !important;
+    border: none !important;
+    padding: 12px 40px !important;
+    border-radius: 4px !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    cursor: pointer !important;
+    white-space: nowrap !important;
+    transition: background 0.2s;
+    transform: translateZ(0) !important;
+}
+
+.search-submit-btn:hover {
+    background: #c71a1f !important;
+}
+
+/* Action Buttons */
+.action-buttons {
+    display: flex !important;
+    justify-content: center !important;
+    gap: 20px !important;
+    flex-wrap: wrap !important;
+}
+
+.action-btn {
+    background: rgba(255, 255, 255, 0.9) !important;
+    border: 2px solid #FFD700 !important;
+    padding: 12px 30px !important;
+    border-radius: 6px !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    cursor: pointer !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    transition: all 0.2s;
+    transform: translateZ(0) !important;
+}
+
+.action-btn:hover {
+    background: #FFD700 !important;
+    transform: translateY(-2px) translateZ(0) !important;
+}
+
+.btn-icon {
+    font-size: 20px !important;
+    font-weight: 700 !important;
+}
+
+.btn-text {
+    color: #333 !important;
+    font-size: 14px !important;
+}
+
+/* Register Page Styles */
+.register-page {
+    background: #f5f5f5 !important;
+}
+
+.register-content {
+    padding: 40px 0 !important;
+}
+
+.register-wrapper {
+    display: flex !important;
+    background: #fff !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1) !important;
+    min-height: 600px !important;
+}
+
+.register-image {
+    flex: 1 !important;
+    background: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.3)), url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect fill="%2395C11F" width="600" height="800"/></svg>');
+    background-size: cover !important;
+    background-position: center !important;
+    position: relative !important;
+    min-height: 600px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.logo-overlay {
+    position: absolute !important;
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) !important;
+}
+
+.logo-text-overlay {
+    color: #FFD700 !important;
+    font-size: 48px !important;
+    font-weight: 700 !important;
+    font-family: inherit !important;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.3) !important;
+}
+
+.register-form-wrapper {
+    flex: 1 !important;
+    padding: 50px 60px !important;
+    background: #fff !important;
+}
+
+.register-form-container {
+    max-width: 450px !important;
+}
+
+.register-title {
+    font-size: 24px !important;
+    color: #333 !important;
+    margin-bottom: 30px !important;
+    line-height: 1.3 !important;
+    font-weight: 600 !important;
+}
+
+/* Form Styles */
+.register-form {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 20px !important;
+}
+
+.form-group {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+}
+
+.form-label {
+    font-size: 13px !important;
+    color: #666 !important;
+    font-weight: 500 !important;
+}
+
+.form-input {
+    padding: 12px 15px !important;
+    border: 1px solid #ddd !important;
+    border-radius: 4px !important;
+    font-size: 14px !important;
+    outline: none !important;
+    transition: border-color 0.2s;
+    font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif !important;
+    transform: translateZ(0) !important;
+}
+
+.form-input:focus {
+    border-color: #4A90E2 !important;
+}
+
+.form-input::placeholder {
+    color: #aaa !important;
+    font-size: 14px !important;
+}
+
+.submit-btn {
+    background: #FFD700 !important;
+    color: #333 !important;
+    border: none !important;
+    padding: 14px 30px !important;
+    border-radius: 4px !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    margin-top: 10px !important;
+    transition: background 0.2s;
+    transform: translateZ(0) !important;
+}
+
+.submit-btn:hover {
+    background: #FFC700 !important;
+}
+
+.form-footer {
+    margin-top: 20px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 15px !important;
+}
+
+.terms-text {
+    font-size: 12px !important;
+    color: #666 !important;
+    line-height: 1.5 !important;
+}
+
+.terms-text a {
+    color: #4A90E2 !important;
+    text-decoration: none !important;
+    font-size: 12px !important;
+}
+
+.terms-text a:hover {
+    text-decoration: underline !important;
+}
+
+.sub-text {
+    font-size: 11px !important;
+    color: #999 !important;
+    line-height: 1.4 !important;
+}
+
+/* Cookie Banner */
+.cookie-banner {
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    background: rgba(0, 0, 0, 0.9) !important;
+    padding: 20px !important;
+    z-index: 1000 !important;
+    display: none !important;
+}
+
+.cookie-banner.show {
+    display: block !important;
+}
+
+.cookie-content {
+    max-width: 1200px !important;
+    margin: 0 auto !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 20px !important;
+}
+
+.cookie-text {
+    color: #fff !important;
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+    flex: 1 !important;
+}
+
+.cookie-link {
+    color: #4A90E2 !important;
+    text-decoration: underline !important;
+    font-size: 13px !important;
+}
+
+.cookie-btn {
+    background: #4A90E2 !important;
+    color: #fff !important;
+    border: none !important;
+    padding: 10px 30px !important;
+    border-radius: 4px !important;
+    font-size: 14px !important;
+    cursor: pointer !important;
+    white-space: nowrap !important;
+    transition: background 0.2s;
+}
+
+.cookie-btn:hover {
+    background: #3a7bc8 !important;
+}
+
+/* Responsive Design */
+
+/* ═══════════════════════════════════════════════════════════════════
+   МАКСИМАЛЬНАЯ ЗАЩИТА через Media Queries
+   Эти правила форсируют фиксированные размеры на ВСЕХ устройствах
+   и разрешениях, добавляя дополнительный слой защиты
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* 1. БАЗОВАЯ ЗАЩИТА - Форсируем размеры на всех экранах */
+@media screen {
+    html {
+        font-size: 16px !important;
+        width: 100vw !important;
+        height: 100vh !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+        color: #333 !important;
+        background: #f5f5f5 !important;
+    }
+    
+    .container {
+        max-width: 1200px !important;
+        padding: 0 20px !important;
+    }
+}
+
+/* 2. RETINA И HIGH-DPI ЭКРАНЫ (2x) - Сохраняем те же размеры */
+@media screen and (-webkit-min-device-pixel-ratio: 2),
+       screen and (min-resolution: 192dpi),
+       screen and (min-resolution: 2dppx) {
+    html {
+        font-size: 16px !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+    
+    /* Предотвращаем удвоение размеров на Retina */
+    * {
+        -webkit-text-size-adjust: none !important;
+        -moz-text-size-adjust: none !important;
+        text-size-adjust: none !important;
+    }
+}
+
+/* 3. ULTRA HIGH-DPI ЭКРАНЫ (3x и выше) - 4K, Retina Pro */
+@media screen and (-webkit-min-device-pixel-ratio: 3),
+       screen and (min-resolution: 288dpi),
+       screen and (min-resolution: 3dppx) {
+    html {
+        font-size: 16px !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+}
+
+/* 4. МИНИМАЛЬНАЯ ШИРИНА - Защита от сверхмалых экранов */
+@media screen and (min-width: 320px) {
+    html {
+        font-size: 16px !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+}
+
+/* 5. СТАНДАРТНЫЕ РАЗРЕШЕНИЯ - Дополнительная защита */
+@media screen and (min-width: 1024px) {
+    .container {
+        max-width: 1200px !important;
+    }
+    
+    .search-box {
+        max-width: 900px !important;
+    }
+}
+
+/* 6. БОЛЬШИЕ ЭКРАНЫ - Фиксация максимальных размеров */
+@media screen and (min-width: 1920px) {
+    .container {
+        max-width: 1200px !important;
+    }
+    
+    html {
+        font-size: 16px !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+}
+
+/* 7. ОЧЕНЬ БОЛЬШИЕ ЭКРАНЫ (4K+) - Абсолютная фиксация */
+@media screen and (min-width: 2560px) {
+    html {
+        font-size: 16px !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+    
+    .container {
+        max-width: 1200px !important;
+    }
+}
+
+/* 8. ПЕЧАТЬ - Полная блокировка трансформаций */
+@media print {
+    html {
+        font-size: 16px !important;
+        transform: none !important;
+        width: 100% !important;
+        height: auto !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+        transform: none !important;
+        background: white !important;
+        color: black !important;
+    }
+    
+    * {
+        transition: none !important;
+        animation: none !important;
+        box-shadow: none !important;
+    }
+    
+    /* Скрыть элементы интерфейса при печати */
+    .header,
+    .cookie-banner,
+    .action-buttons {
+        display: none !important;
+    }
+}
+
+/* 9. ОРИЕНТАЦИЯ - Защита при повороте устройства */
+@media screen and (orientation: portrait) {
+    html {
+        font-size: 16px !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+}
+
+@media screen and (orientation: landscape) {
+    html {
+        font-size: 16px !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+}
+
+/* 10. СПЕЦИФИЧЕСКИЕ DEVICE-PIXEL-RATIO - Точная защита */
+@media screen and (-webkit-device-pixel-ratio: 1.25) {
+    html { font-size: 16px !important; }
+    body { font-size: 14px !important; }
+}
+
+@media screen and (-webkit-device-pixel-ratio: 1.5) {
+    html { font-size: 16px !important; }
+    body { font-size: 14px !important; }
+}
+
+@media screen and (-webkit-device-pixel-ratio: 1.75) {
+    html { font-size: 16px !important; }
+    body { font-size: 14px !important; }
+}
+
+/* 11. БЛОКИРОВКА TEXT-SIZE-ADJUST - Критично для iOS Safari */
+@media screen {
+    html {
+        -webkit-text-size-adjust: 100% !important;
+        -moz-text-size-adjust: 100% !important;
+        -ms-text-size-adjust: 100% !important;
+        text-size-adjust: 100% !important;
+    }
+    
+    body {
+        -webkit-text-size-adjust: 100% !important;
+        -moz-text-size-adjust: 100% !important;
+        -ms-text-size-adjust: 100% !important;
+        text-size-adjust: 100% !important;
+    }
+}
+
+/* 12. ДОПОЛНИТЕЛЬНАЯ ЗАЩИТА ДЛЯ ВСЕХ ЭЛЕМЕНТОВ */
+@media screen {
+    * {
+        /* Блокировка автоматического изменения размера текста */
+        -webkit-text-size-adjust: none !important;
+        -moz-text-size-adjust: none !important;
+        text-size-adjust: none !important;
+        
+        /* Предотвращение субпиксельного рендеринга */
+        -webkit-font-smoothing: antialiased !important;
+        -moz-osx-font-smoothing: grayscale !important;
+        text-rendering: geometricPrecision !important;
+    }
+}
+
+/* Фиксация элементов для статического дизайна */
+body, html {
+    overflow-x: hidden;
+}
+
+/* Предотвращение дробных пикселей */
+.header,
+.search-box,
+.action-btn,
+.form-input,
+.submit-btn {
+    -webkit-backface-visibility: hidden !important;
+    backface-visibility: hidden !important;
+}
+
+/* Оптимизация рендеринга для плавного масштабирования */
+* {
+    -webkit-font-smoothing: antialiased !important;
+    -moz-osx-font-smoothing: grayscale !important;
+    text-rendering: geometricPrecision !important;
+}
+
+/* Принудительная фиксация всех размеров при любом масштабе */
+
+/* Поддержка высокой плотности пикселей */
+
+
+/* Дополнительная защита от визуального масштабирования */
+
+
+
+/* Статический дизайн - фиксация для всех элементов */
+
+/* ═══════════════════════════════════════════════════════════════════
+   ФИКСИРОВАННЫЕ РАЗМЕРЫ В ПИКСЕЛЯХ (px)
+   Гарантия неизменности дизайна независимо от масштабирования
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* 1. ГЛОБАЛЬНАЯ ФИКСАЦИЯ БАЗОВЫХ РАЗМЕРОВ */
+html {
+    /* Фиксированный базовый размер шрифта - НИКОГДА не меняется */
+    font-size: 16px !important;
+    /* Блокировка относительных единиц */
+    min-width: 320px !important;
+}
+
+body {
+    /* Фиксированный размер шрифта тела - НИКОГДА не меняется */
+    font-size: 14px !important;
+    /* Минимальная ширина для предотвращения сжатия */
+    min-width: 320px !important;
+}
+
+/* 2. ФИКСАЦИЯ КОНТЕЙНЕРОВ - ТОЧНЫЕ РАЗМЕРЫ В px */
+.container {
+    /* Максимальная ширина контента - фиксированная */
+    max-width: 1200px !important;
+    /* Минимальная ширина - защита от сверхмалых экранов */
+    min-width: 320px !important;
+    /* Фиксированные отступы */
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+}
+
+.page-wrapper {
+    /* Минимальная высота фиксирована */
+    min-height: 100vh !important;
+    /* Ширина = 100% от viewport (не изменяется при zoom) */
+    width: 100% !important;
+}
+
+/* 3. ФИКСАЦИЯ HEADER - ТОЧНАЯ ВЫСОТА */
+.header {
+    /* Фиксированные вертикальные отступы */
+    padding-top: 12px !important;
+    padding-bottom: 12px !important;
+    /* Минимальная высота для стабильности */
+    min-height: 60px !important;
+}
+
+.header-top {
+    /* Фиксированная высота строки header */
+    min-height: 40px !important;
+}
+
+/* 4. ФИКСАЦИЯ SEARCH BOX - ТОЧНЫЕ РАЗМЕРЫ */
+.search-box {
+    /* Максимальная ширина - фиксирована */
+    max-width: 900px !important;
+    /* Минимальная ширина */
+    min-width: 280px !important;
+    /* Фиксированные отступы */
+    padding: 20px !important;
+    /* Фиксированные внутренние отступы между элементами */
+    gap: 10px !important;
+    /* Минимальная высота */
+    min-height: 60px !important;
+}
+
+.search-input {
+    /* Фиксированный размер шрифта */
+    font-size: 14px !important;
+    /* Фиксированные отступы внутри */
+    padding: 12px 40px 12px 15px !important;
+    /* Минимальная высота */
+    min-height: 44px !important;
+    /* Минимальная ширина */
+    min-width: 150px !important;
+}
+
+.search-submit-btn {
+    /* Фиксированный размер шрифта */
+    font-size: 14px !important;
+    /* Фиксированные отступы */
+    padding: 12px 40px !important;
+    /* Минимальная ширина кнопки */
+    min-width: 120px !important;
+    /* Фиксированная высота */
+    height: 44px !important;
+}
+
+/* 5. ФИКСАЦИЯ КНОПОК - ТОЧНЫЕ РАЗМЕРЫ */
+.action-btn {
+    /* Фиксированный размер шрифта */
+    font-size: 14px !important;
+    /* Фиксированные отступы */
+    padding: 12px 30px !important;
+    /* Минимальная ширина */
+    min-width: 150px !important;
+    /* Минимальная высота */
+    min-height: 44px !important;
+}
+
+.submit-btn {
+    /* Фиксированный размер шрифта */
+    font-size: 15px !important;
+    /* Фиксированные отступы */
+    padding: 14px 30px !important;
+    /* Минимальная ширина */
+    min-width: 200px !important;
+    /* Фиксированная высота */
+    height: 50px !important;
+}
+
+/* 6. ФИКСАЦИЯ ФОРМ - ТОЧНЫЕ РАЗМЕРЫ */
+.form-input {
+    /* Фиксированный размер шрифта */
+    font-size: 14px !important;
+    /* Фиксированные отступы */
+    padding: 12px 15px !important;
+    /* Минимальная высота */
+    min-height: 44px !important;
+    /* Фиксированная высота для консистентности */
+    height: 44px !important;
+}
+
+.form-label {
+    /* Фиксированный размер шрифта */
+    font-size: 13px !important;
+    /* Фиксированная высота строки */
+    line-height: 20px !important;
+    /* Минимальная высота */
+    min-height: 20px !important;
+}
+
+/* 7. ФИКСАЦИЯ ТЕКСТОВЫХ ЭЛЕМЕНТОВ */
+.main-title {
+    /* Фиксированный размер заголовка */
+    font-size: 36px !important;
+    /* Фиксированная высота строки */
+    line-height: 44px !important;
+    /* Фиксированный нижний отступ */
+    margin-bottom: 40px !important;
+}
+
+.register-title {
+    /* Фиксированный размер заголовка */
+    font-size: 24px !important;
+    /* Фиксированная высота строки */
+    line-height: 32px !important;
+    /* Фиксированный нижний отступ */
+    margin-bottom: 30px !important;
+}
+
+/* 8. ФИКСАЦИЯ LOGO - ТОЧНЫЕ РАЗМЕРЫ */
+.logo-icon {
+    /* Фиксированная ширина */
+    width: 40px !important;
+    /* Фиксированная высота */
+    height: 40px !important;
+    /* Минимальные размеры для стабильности */
+    min-width: 40px !important;
+    min-height: 40px !important;
+    /* Максимальные размеры для ограничения */
+    max-width: 40px !important;
+    max-height: 40px !important;
+    /* Фиксированный размер шрифта */
+    font-size: 24px !important;
+}
+
+.logo-text {
+    /* Фиксированный размер текста */
+    font-size: 28px !important;
+    /* Фиксированная высота строки */
+    line-height: 36px !important;
+}
+
+/* 9. ФИКСАЦИЯ REGISTRATION WRAPPER */
+.register-wrapper {
+    /* Минимальная высота */
+    min-height: 600px !important;
+    /* Максимальная ширина */
+    max-width: 1200px !important;
+}
+
+.register-form-wrapper {
+    /* Фиксированные отступы */
+    padding: 50px 60px !important;
+    /* Минимальная ширина */
+    min-width: 400px !important;
+}
+
+.register-form-container {
+    /* Максимальная ширина формы */
+    max-width: 450px !important;
+}
+
+/* 10. ФИКСАЦИЯ HERO SECTION */
+.hero-section {
+    /* Фиксированные вертикальные отступы */
+    padding-top: 80px !important;
+    padding-bottom: 120px !important;
+    /* Минимальная высота */
+    min-height: 500px !important;
+}
+
+/* 11. БЛОКИРОВКА ОТНОСИТЕЛЬНЫХ ЕДИНИЦ */
+/* Все элементы должны использовать ТОЛЬКО px для размеров */
+/* Размеры в em/rem НЕ используются - только px */
+
+/* 12. ФИКСАЦИЯ ДЛЯ МОБИЛЬНЫХ УСТРОЙСТВ */
+@media screen and (max-width: 768px) {
+    .container {
+        /* На мобильных - минимальная ширина */
+        min-width: 320px !important;
+        /* Уменьшенные отступы на мобильных */
+        padding-left: 15px !important;
+        padding-right: 15px !important;
+    }
+    
+    .search-box {
+        /* Адаптивная ширина, но с минимумом */
+        min-width: 280px !important;
+        /* Уменьшенные отступы */
+        padding: 15px !important;
+    }
+    
+    .hero-section {
+        /* Уменьшенные отступы на мобильных */
+        padding-top: 40px !important;
+        padding-bottom: 60px !important;
+    }
+}
+
+/* 13. КРИТИЧЕСКАЯ ФИКСАЦИЯ - ПОСЛЕДНЯЯ ЛИНИЯ ЗАЩИТЫ */
+html, body {
+    /* АБСОЛЮТНАЯ фиксация базовых размеров */
+    font-size: 16px !important;
+}
+
+body {
+    /* АБСОЛЮТНАЯ фиксация размера шрифта тела */
+    font-size: 14px !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   МАКСИМАЛЬНАЯ ЗАЩИТА ОТ МАСШТАБИРОВАНИЯ через Media Queries
+   Эти правила ФОРСИРУЮТ неизменность при любом zoom/scale
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* 1. ЗАЩИТА ОТ BROWSER ZOOM (50% - 200%) */
+@media screen and (min-width: 1px) {
+    html {
+        font-size: 16px !important;
+        -webkit-text-size-adjust: none !important;
+        -moz-text-size-adjust: none !important;
+        -ms-text-size-adjust: none !important;
+        text-size-adjust: none !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+        -webkit-text-size-adjust: none !important;
+        -moz-text-size-adjust: none !important;
+        -ms-text-size-adjust: none !important;
+        text-size-adjust: none !important;
+    }
+    
+    * {
+        -webkit-text-size-adjust: none !important;
+        -moz-text-size-adjust: none !important;
+        -ms-text-size-adjust: none !important;
+        text-size-adjust: none !important;
+    }
+}
+
+/* 2. ЗАЩИТА ДЛЯ ВСЕХ РАЗМЕРОВ ЭКРАНА */
+@media screen and (min-width: 320px) {
+    .container {
+        max-width: 1200px !important;
+        min-width: 320px !important;
+        padding-left: 20px !important;
+        padding-right: 20px !important;
+    }
+    
+    .main-title {
+        font-size: 36px !important;
+        line-height: 1.2 !important;
+    }
+    
+    .register-title {
+        font-size: 24px !important;
+        line-height: 1.4 !important;
+    }
+}
+
+/* 3. ЗАЩИТА ДЛЯ TABLET (768px+) */
+@media screen and (min-width: 768px) {
+    .search-box {
+        max-width: 900px !important;
+        padding: 20px !important;
+        gap: 10px !important;
+    }
+    
+    .search-input {
+        font-size: 14px !important;
+        padding: 12px 15px !important;
+        min-height: 44px !important;
+    }
+    
+    .search-submit-btn {
+        font-size: 15px !important;
+        padding: 12px 24px !important;
+        min-height: 44px !important;
+    }
+}
+
+/* 4. ЗАЩИТА ДЛЯ DESKTOP (1024px+) */
+@media screen and (min-width: 1024px) {
+    .container {
+        max-width: 1200px !important;
+    }
+    
+    .header {
+        padding: 12px 0 !important;
+        min-height: 60px !important;
+    }
+    
+    .hero-section {
+        padding-top: 80px !important;
+        padding-bottom: 120px !important;
+        min-height: 500px !important;
+    }
+}
+
+/* 5. ЗАЩИТА ДЛЯ LARGE DESKTOP (1440px+) */
+@media screen and (min-width: 1440px) {
+    .container {
+        max-width: 1200px !important;
+    }
+}
+
+/* 6. ЗАЩИТА ДЛЯ 4K (2560px+) */
+@media screen and (min-width: 2560px) {
+    html {
+        font-size: 16px !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+    
+    .container {
+        max-width: 1200px !important;
+    }
+}
+
+/* 7. ЗАЩИТА ОТ ZOOM IN (Масштаб > 100%) */
+@media screen and (-webkit-min-device-pixel-ratio: 1.25),
+       screen and (min-resolution: 120dpi) {
+    * {
+        -webkit-text-size-adjust: none !important;
+        -moz-text-size-adjust: none !important;
+        text-size-adjust: none !important;
+    }
+    
+    html {
+        font-size: 16px !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+}
+
+/* 8. ЗАЩИТА ОТ ZOOM IN 150% */
+@media screen and (-webkit-min-device-pixel-ratio: 1.5),
+       screen and (min-resolution: 144dpi) {
+    * {
+        -webkit-text-size-adjust: none !important;
+        -moz-text-size-adjust: none !important;
+        text-size-adjust: none !important;
+    }
+    
+    html {
+        font-size: 16px !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+    
+    .main-title {
+        font-size: 36px !important;
+    }
+    
+    .register-title {
+        font-size: 24px !important;
+    }
+}
+
+/* 9. ЗАЩИТА ОТ ZOOM IN 200% */
+@media screen and (-webkit-min-device-pixel-ratio: 2),
+       screen and (min-resolution: 192dpi) {
+    * {
+        -webkit-text-size-adjust: none !important;
+        -moz-text-size-adjust: none !important;
+        text-size-adjust: none !important;
+    }
+    
+    html {
+        font-size: 16px !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+    
+    .container {
+        max-width: 1200px !important;
+    }
+    
+    .search-box {
+        max-width: 900px !important;
+        padding: 20px !important;
+    }
+}
+
+/* 10. ЗАЩИТА ОТ ZOOM IN 300% */
+@media screen and (-webkit-min-device-pixel-ratio: 3),
+       screen and (min-resolution: 288dpi) {
+    * {
+        -webkit-text-size-adjust: none !important;
+        text-size-adjust: none !important;
+    }
+    
+    html, body {
+        font-size: 16px !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+}
+
+/* 11. ЗАЩИТА ДЛЯ PORTRAIT (Вертикальная ориентация) */
+@media screen and (orientation: portrait) {
+    html {
+        font-size: 16px !important;
+        -webkit-text-size-adjust: none !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+        -webkit-text-size-adjust: none !important;
+    }
+    
+    .container {
+        min-width: 320px !important;
+    }
+}
+
+/* 12. ЗАЩИТА ДЛЯ LANDSCAPE (Горизонтальная ориентация) */
+@media screen and (orientation: landscape) {
+    html {
+        font-size: 16px !important;
+        -webkit-text-size-adjust: none !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+        -webkit-text-size-adjust: none !important;
+    }
+}
+
+/* 13. ЗАЩИТА ДЛЯ PRINT (При печати) */
+@media print {
+    * {
+        -webkit-text-size-adjust: none !important;
+        text-size-adjust: none !important;
+        transform: none !important;
+        transition: none !important;
+        animation: none !important;
+    }
+    
+    html, body {
+        font-size: 16px !important;
+        width: 100% !important;
+        height: auto !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+    
+    .container {
+        max-width: 100% !important;
+        padding: 20px !important;
+    }
+}
+
+/* 14. ЗАЩИТА ДЛЯ МАЛЕНЬКИХ ЭКРАНОВ (Mobile First) */
+@media screen and (max-width: 480px) {
+    html {
+        font-size: 16px !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+    
+    .container {
+        min-width: 320px !important;
+        padding-left: 15px !important;
+        padding-right: 15px !important;
+    }
+    
+    .main-title {
+        font-size: 28px !important;
+    }
+    
+    .register-title {
+        font-size: 20px !important;
+    }
+    
+    .search-input {
+        font-size: 14px !important;
+        padding: 10px 12px !important;
+    }
+}
+
+/* 15. ЗАЩИТА ДЛЯ СРЕДНЕГО РАЗМЕРА (Tablet) */
+@media screen and (min-width: 481px) and (max-width: 767px) {
+    html {
+        font-size: 16px !important;
+    }
+    
+    body {
+        font-size: 14px !important;
+    }
+    
+    .container {
+        max-width: 720px !important;
+        padding: 0 20px !important;
+    }
+    
+    .main-title {
+        font-size: 32px !important;
+    }
+}
+
+/* 16. АБСОЛЮТНАЯ ЗАЩИТА - ФОРСИРУЕМ ВСЕ КРИТИЧЕСКИЕ ЭЛЕМЕНТЫ */
+@media screen {
+    /* Базовые размеры */
+    html {
+        font-size: 16px !important;
+        min-width: 320px !important;
+    }
+    
+    body {
+        
+        font-size: 14px !important;
+    min-width: 320px !important;
+    color: #333 !important;
+    background: #f5f5f5 !important;
+    width: 1358px;
+    /* max-width: 1358px; */
+    height: fit-content;
+    }
+    
+    /* Контейнеры */
+    .container {
+        max-width: 1200px !important;
+        padding: 0 20px !important;
+    }
+    
+    /* Заголовки */
+    .main-title {
+        font-size: 36px !important;
+        font-weight: 700 !important;
+        line-height: 1.2 !important;
+        margin-bottom: 20px !important;
+    }
+    
+    .register-title {
+        font-size: 24px !important;
+        font-weight: 600 !important;
+        line-height: 1.4 !important;
+        margin-bottom: 30px !important;
+    }
+    
+    /* Формы */
+    .search-box {
+        max-width: 900px !important;
+        padding: 20px !important;
+        gap: 10px !important;
+        border-radius: 12px !important;
+    }
+    
+    .search-input {
+        font-size: 14px !important;
+        padding: 12px 15px !important;
+        min-height: 44px !important;
+        border-radius: 8px !important;
+    }
+    
+    .search-submit-btn {
+        font-size: 15px !important;
+        padding: 12px 24px !important;
+        min-height: 44px !important;
+        border-radius: 8px !important;
+    }
+    
+    /* Кнопки */
+    .action-btn {
+        font-size: 14px !important;
+        padding: 10px 20px !important;
+        height: 40px !important;
+        border-radius: 8px !important;
+    }
+    
+    .submit-btn {
+        font-size: 15px !important;
+        padding: 14px 30px !important;
+        height: 50px !important;
+        border-radius: 8px !important;
+    }
+    
+    /* Header */
+    .header {
+        padding: 12px 0 !important;
+        min-height: 60px !important;
+    }
+    
+    /* Logo */
+    .logo-icon {
+        width: 36px !important;
+        height: 36px !important;
+        font-size: 24px !important;
+    }
+    
+    .logo-text {
+        font-size: 20px !important;
+        font-weight: 700 !important;
+    }
+    
+    /* Register форма */
+    .register-wrapper {
+        min-height: 600px !important;
+        max-width: 1200px !important;
+    }
+    
+    .register-form-wrapper {
+        padding: 50px 60px !important;
+        min-width: 400px !important;
+    }
+    
+    .register-form-container {
+        max-width: 450px !important;
+    }
+    
+    /* Hero Section */
+    .hero-section {
+        padding-top: 80px !important;
+        padding-bottom: 120px !important;
+        min-height: 500px !important;
+    }
+    
+    /* Inputs */
+    .form-input {
+        font-size: 14px !important;
+        padding: 14px 16px !important;
+        min-height: 48px !important;
+        border-radius: 8px !important;
+    }
+    
+    .form-label {
+        font-size: 13px !important;
+        font-weight: 500 !important;
+        margin-bottom: 8px !important;
+    }
+}
+
+/* 17. КРИТИЧЕСКАЯ БЛОКИРОВКА TEXT-SIZE-ADJUST */
+@media screen and (min-width: 1px) {
+    html, body, *, *::before, *::after {
+        -webkit-text-size-adjust: none !important;
+        -moz-text-size-adjust: none !important;
+        -ms-text-size-adjust: none !important;
+        text-size-adjust: none !important;
+    }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   18. АБСОЛЮТНАЯ ФИКСАЦИЯ PADDING И MARGIN
+   КРИТИЧНО: Предотвращение визуального изменения при transform scale()
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ГЛОБАЛЬНАЯ ФИКСАЦИЯ ВСЕХ SPACING ЗНАЧЕНИЙ */
+@media screen {
+    /* Container spacing */
+    .container {
+        padding-left: 20px !important;
+        padding-right: 20px !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+    }
+    
+    /* Header spacing */
+    .header {
+        padding-top: 12px !important;
+        padding-bottom: 12px !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        margin: 0 !important;
+    }
+    
+    .header-left {
+        gap: 10px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    
+    .header-right {
+        gap: 20px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    
+    /* Hero Section spacing */
+    .hero-section {
+        padding-top: 80px !important;
+        padding-bottom: 120px !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        margin: 0 !important;
+    }
+    
+    /* Logo spacing */
+    .logo-wrapper {
+        margin-bottom: 30px !important;
+        margin-top: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        padding: 0 !important;
+    }
+    
+    .logo {
+        gap: 8px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    
+    /* Titles spacing */
+    .main-title {
+        margin-bottom: 40px !important;
+        margin-top: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        padding: 0 !important;
+    }
+    
+    .register-title {
+        margin-bottom: 30px !important;
+        margin-top: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        padding: 0 !important;
+    }
+    
+    /* Search Box spacing */
+    .search-box {
+        padding: 20px !important;
+        gap: 10px !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        margin-top: 0 !important;
+        margin-bottom: 30px !important;
+    }
+    
+    /* Search Input spacing */
+    .search-input {
+        padding-top: 12px !important;
+        padding-bottom: 12px !important;
+        padding-left: 15px !important;
+        padding-right: 40px !important;
+        margin: 0 !important;
+    }
+    
+    .search-input-wrapper {
+        gap: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    
+    /* Selects spacing */
+    .region-select-main {
+        padding-top: 12px !important;
+        padding-bottom: 12px !important;
+        padding-left: 15px !important;
+        padding-right: 15px !important;
+        margin: 0 !important;
+    }
+    
+    .region-select {
+        padding: 4px !important;
+        margin: 0 !important;
+    }
+    
+    /* Buttons spacing */
+    .search-submit-btn {
+        padding-top: 12px !important;
+        padding-bottom: 12px !important;
+        padding-left: 40px !important;
+        padding-right: 40px !important;
+        margin: 0 !important;
+    }
+    
+    .action-btn {
+        padding-top: 12px !important;
+        padding-bottom: 12px !important;
+        padding-left: 30px !important;
+        padding-right: 30px !important;
+        gap: 8px !important;
+        margin: 0 !important;
+    }
+    
+    .change-btn {
+        padding-top: 6px !important;
+        padding-bottom: 6px !important;
+        padding-left: 14px !important;
+        padding-right: 14px !important;
+        margin: 0 !important;
+    }
+    
+    .submit-btn {
+        padding-top: 14px !important;
+        padding-bottom: 14px !important;
+        padding-left: 30px !important;
+        padding-right: 30px !important;
+        margin-top: 10px !important;
+        margin-bottom: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+    }
+    
+    /* Action Buttons Group */
+    .action-buttons {
+        gap: 20px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    
+    /* Register Page spacing */
+    .register-wrapper {
+        padding: 0 !important;
+        margin: 0 !important;
+        gap: 0 !important;
+    }
+    
+    .register-content {
+        padding-top: 40px !important;
+        padding-bottom: 40px !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        margin: 0 !important;
+    }
+    
+    .register-form-wrapper {
+        padding-top: 50px !important;
+        padding-bottom: 50px !important;
+        padding-left: 60px !important;
+        padding-right: 60px !important;
+        margin: 0 !important;
+    }
+    
+    .register-form {
+        gap: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    
+    .form-group {
+        margin-bottom: 20px !important;
+        margin-top: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        padding: 0 !important;
+    }
+    
+    .form-label {
+        margin-bottom: 8px !important;
+        margin-top: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        padding: 0 !important;
+    }
+    
+    .form-input {
+        padding-top: 14px !important;
+        padding-bottom: 14px !important;
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+        margin: 0 !important;
+    }
+    
+    .form-footer {
+        margin-top: 20px !important;
+        margin-bottom: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        padding: 0 !important;
+    }
+    
+    /* Cookie Banner spacing */
+    .cookie-banner {
+        padding: 15px !important;
+        margin: 0 !important;
+        gap: 0 !important;
+    }
+    
+    .cookie-content {
+        gap: 20px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    
+    .cookie-text {
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    
+    .cookie-btn {
+        padding-top: 10px !important;
+        padding-bottom: 10px !important;
+        padding-left: 30px !important;
+        padding-right: 30px !important;
+        margin: 0 !important;
+    }
+    
+    /* Icons spacing */
+    .logo-icon {
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    
+    .search-icon-btn {
+        padding: 5px !important;
+        margin: 0 !important;
+    }
+    
+    /* Links spacing */
+    .change-region-link {
+        margin-left: 8px !important;
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+        margin-right: 0 !important;
+        padding: 0 !important;
+    }
+    
+    /* Dropdown spacing */
+    .region-dropdown {
+        padding: 10px !important;
+        margin: 0 !important;
+        gap: 0 !important;
+    }
+    
+    .region-dropdown li {
+        padding: 8px 12px !important;
+        margin: 0 !important;
+    }
+}
+
+/* ДОПОЛНИТЕЛЬНАЯ ФИКСАЦИЯ для HIGH-DPI экранов */
+@media screen and (-webkit-min-device-pixel-ratio: 1.5),
+       screen and (min-resolution: 144dpi) {
+    * {
+        /* Принудительная фиксация ВСЕХ spacing значений */
+        box-sizing: border-box !important;
+    }
+    
+    /* Критические элементы получают дополнительную фиксацию */
+    .container,
+    .header,
+    .search-box,
+    .action-buttons,
+    .register-form-wrapper,
+    .cookie-content {
+        /* Все padding/margin остаются ТОЧНО как заданы */
+        box-sizing: border-box !important;
+    }
+}
+
+/* КОНЕЦ ФИКСАЦИИ */

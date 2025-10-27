@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Регистрация работодателя - VSEM.RU</title>
+    
+    <!-- ═══════════════════════════════════════════════════════════════════
+         МАКСИМАЛЬНАЯ БЛОКИРОВКА МАСШТАБИРОВАНИЯ через Meta-теги
+         ═══════════════════════════════════════════════════════════════════ -->
+    
+    <!-- Основной viewport с МАКСИМАЛЬНОЙ защитой -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, shrink-to-fit=no, viewport-fit=cover">
+    
+    <!-- Дополнительная защита для iOS Safari -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="format-detection" content="telephone=no">
+    
+    <!-- Защита для Android Chrome -->
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <!-- Блокировка автоматического масштабирования в IE/Edge -->
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="msapplication-tap-highlight" content="no">
+    
+    <!-- 🎯 КРИТИЧНО: НУЛЕВЫЕ изменения padding/margin при Ctrl+/- -->
+    <script>
+    (function() {
+        'use strict';
+        var dpr = window.devicePixelRatio || 1;
+        var zoomLevel = 1 / dpr;
+        var root = document.documentElement;
+        
+        // КРИТИЧНО: Используем CSS zoom вместо transform scale
+        // zoom НЕ масштабирует padding/margin визуально!
+        root.style.cssText = 
+            'zoom:' + zoomLevel + '!important;' +
+            '-moz-transform:scale(' + zoomLevel + ')!important;' +
+            '-moz-transform-origin:0 0!important;' +
+            'width:100vw!important;' +
+            'height:100vh!important;';
+        
+        console.log('🎯 СТАТИЧЕСКИЙ ДИЗАЙН: zoom(' + zoomLevel.toFixed(4) + ')');
+        console.log('✅ Padding/Margin НЕ масштабируются!');
+    })();
+    </script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="page-wrapper register-page">
+        <!-- Header -->
+        <header class="header">
+            <div class="container">
+                <div class="header-top">
+                    <div class="header-left">
+                        <span class="location-text">Нижегородская область</span>
+                        <a href="#" class="change-region-link">Изменить регион</a>
+                    </div>
+                    <div class="header-right">
+                        <a href="#" class="header-link">Соискателям</a>
+                        <a href="#" class="header-link">Работодателям</a>
+                        <a href="#" class="settings-link">Настройки</a>
+                        <a href="#" class="login-btn">Войти</a>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content register-content">
+            <div class="container">
+                <div class="register-wrapper">
+                    <!-- Left Side - Image -->
+                    <div class="register-image">
+                        <div class="logo-overlay">
+                            <span class="logo-text-overlay">vsem.ru</span>
+                        </div>
+                    </div>
+
+                    <!-- Right Side - Form -->
+                    <div class="register-form-wrapper">
+                        <div class="register-form-container">
+                            <h2 class="register-title">Зарегистрироваться на сайте<br>как работодатель</h2>
+                            
+                            <form class="register-form" id="registerForm">
+                                <div class="form-group">
+                                    <label class="form-label">Имя *</label>
+                                    <input type="text" class="form-input" placeholder="Например, Иван Светлана" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label">Email *</label>
+                                    <input type="email" class="form-input" placeholder="example@example.com" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label">Имя вашей компании *</label>
+                                    <input type="text" class="form-input" placeholder="ИНН" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label">Телефон *</label>
+                                    <input type="tel" class="form-input" placeholder="например, 9911+5542 1990" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label">Название компании</label>
+                                    <input type="text" class="form-input">
+                                </div>
+
+                                <button type="submit" class="submit-btn">Продолжить</button>
+
+                                <div class="form-footer">
+                                    <p class="terms-text">
+                                        Нажимая кнопку «Продолжить», я принимаю 
+                                        <a href="#">условия Пользовательского соглашения</a> и даю своё 
+                                        <a href="#">согласие на обработку моей персональной информации</a> 
+                                        на условиях и для целей, определенных 
+                                        <a href="#">Политикой конфиденциальности</a>.
+                                    </p>
+                                    <p class="sub-text">
+                                        Сведения о вакансиях от юридических лиц и индивидуальных предпринимателей 
+                                        размещаются бесплатно в соответствии с п. 1 ст. 25 Закона РФ от 19.04.1991 
+                                        N 1032-1 (ред. от 03.07.2018) «О занятости населения в Российской Федерации»
+                                    </p>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Cookie Banner -->
+        <div class="cookie-banner" id="cookieBanner">
+            <div class="cookie-content">
+                <p class="cookie-text">
+                    Мы используем файлы cookie, чтобы обеспечить правильную работу нашего веб-сайта и анализировать сетевой трафик. 
+                    <a href="#" class="cookie-link">См. также наc политику об обработке персональных данных</a>.
+                </p>
+                <button class="cookie-btn" id="acceptCookies">Понятно</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
+
